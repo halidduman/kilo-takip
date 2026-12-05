@@ -37,6 +37,12 @@
         "projectId": "8a5628d6-559e-4eb9-800b-5598712d241a"
       }
     },
-    "owner": "yugizoh"
+    "owner": "yugizoh",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8a5628d6-559e-4eb9-800b-5598712d241a"
+    }
   }
 }

@@ -129,17 +129,12 @@ export default function ReaderScreen() {
           bookSubtitle={BOOK_META.subtitle}
           currentPage={currentPage}
           currentIndex={currentPageIndex}
-          totalPages={BOOK_PAGES.length}
-          bookmarkCount={bookmarks.length}
           theme={theme}
           settings={settings}
           topInset={topInset}
           bottomInset={bottomInset}
           onStartReading={handleStartReading}
           onRestartReading={handleRestartReading}
-          onOpenContents={() => handleOpenContents('all')}
-          onOpenBookmarks={() => handleOpenContents('bookmarks')}
-          onOpenSettings={() => setSettingsOpen(true)}
         />
       ) : (
         <Animated.View style={[styles.root, readerAnimStyle]}>

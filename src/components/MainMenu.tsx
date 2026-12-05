@@ -20,17 +20,12 @@ interface MainMenuProps {
   bookSubtitle: string;
   currentPage: BookPage;
   currentIndex: number;
-  totalPages: number;
-  bookmarkCount: number;
   theme: ReaderTheme;
   settings: ReaderSettings;
   topInset: number;
   bottomInset: number;
   onStartReading: () => void;
   onRestartReading: () => void;
-  onOpenContents: () => void;
-  onOpenBookmarks: () => void;
-  onOpenSettings: () => void;
 }
 
 const ENTRANCE_EASING = Easing.bezier(0.22, 1, 0.36, 1);
@@ -40,17 +35,12 @@ export function MainMenu({
   bookSubtitle,
   currentPage,
   currentIndex,
-  totalPages,
-  bookmarkCount,
   theme,
   settings,
   topInset,
   bottomInset,
   onStartReading,
   onRestartReading,
-  onOpenContents,
-  onOpenBookmarks,
-  onOpenSettings,
 }: MainMenuProps) {
   const emblemOpacity = useSharedValue(0);
   const emblemScale = useSharedValue(0.88);
@@ -63,15 +53,13 @@ export function MainMenu({
   const ctaY = useSharedValue(14);
   const ctaPressScale = useSharedValue(1);
 
-  const footerOpacity = useSharedValue(0);
-
   useEffect(() => {
     emblemOpacity.set(
       withTiming(1, { duration: 650, easing: ENTRANCE_EASING })
     );
     emblemScale.set(withTiming(1, { duration: 750, easing: ENTRANCE_EASING }));
 
-    // Yavaş, dingin nefes ritmi (dikkat dağıtmayan manevi sükûnet)
+    // Yavaş, dingin nefes ritmi
     breatheScale.set(
       withDelay(
         800,
@@ -99,17 +87,12 @@ export function MainMenu({
     ctaY.set(
       withDelay(280, withTiming(0, { duration: 600, easing: ENTRANCE_EASING }))
     );
-
-    footerOpacity.set(
-      withDelay(420, withTiming(1, { duration: 500, easing: ENTRANCE_EASING }))
-    );
   }, [
     breatheScale,
     ctaOpacity,
     ctaY,
     emblemOpacity,
     emblemScale,
-    footerOpacity,
     headerOpacity,
     headerY,
   ]);
@@ -132,10 +115,6 @@ export function MainMenu({
     ],
   }));
 
-  const footerStyle = useAnimatedStyle(() => ({
-    opacity: footerOpacity.get(),
-  }));
-
   const serifFont = Platform.select({
     ios: 'Georgia',
     android: 'serif',
@@ -154,30 +133,11 @@ export function MainMenu({
         styles.container,
         {
           backgroundColor: theme.background,
-          paddingTop: Math.max(topInset, 24) + 16,
-          paddingBottom: Math.max(bottomInset, 20) + 12,
+          paddingTop: Math.max(topInset, 24),
+          paddingBottom: Math.max(bottomInset, 24),
         },
       ]}
     >
-      {/* Üst bölüm: Sessiz tema ve görünüm kısayolu */}
-      <View style={styles.topRow}>
-        <Text style={[styles.topMeta, { color: theme.textMuted }]}>
-          {totalPages} SAYFA
-        </Text>
-        <Pressable
-          onPress={onOpenSettings}
-          hitSlop={10}
-          style={({ pressed }) => [
-            styles.topAaBtn,
-            { backgroundColor: theme.accentSoft },
-            pressed && { opacity: 0.65 },
-          ]}
-        >
-          <Text style={[styles.topAaText, { color: theme.accent }]}>Aa</Text>
-        </Pressable>
-      </View>
-
-      {/* Orta bölüm: Rub el-Hizb geometrik nişanı, Besmele, Başlık ve Oku butonu */}
       <View style={styles.centerContent}>
         <Animated.View style={[styles.emblemWrap, emblemStyle]}>
           <View
@@ -297,68 +257,6 @@ export function MainMenu({
           ) : null}
         </Animated.View>
       </View>
-
-      {/* Alt bölüm: Sade erişim çubuğu */}
-      <Animated.View
-        style={[
-          styles.bottomNav,
-          { borderTopColor: theme.border },
-          footerStyle,
-        ]}
-      >
-        <Pressable
-          onPress={onOpenContents}
-          style={({ pressed }) => [
-            styles.navItem,
-            pressed && { opacity: 0.55 },
-          ]}
-        >
-          <Ionicons name="list-outline" size={18} color={theme.text} />
-          <Text style={[styles.navLabel, { color: theme.text }]}>
-            İçindekiler
-          </Text>
-        </Pressable>
-
-        <View style={[styles.navDivider, { backgroundColor: theme.border }]} />
-
-        <Pressable
-          onPress={onOpenBookmarks}
-          style={({ pressed }) => [
-            styles.navItem,
-            pressed && { opacity: 0.55 },
-          ]}
-        >
-          <Ionicons
-            name={bookmarkCount > 0 ? 'bookmark' : 'bookmark-outline'}
-            size={17}
-            color={bookmarkCount > 0 ? theme.accent : theme.text}
-          />
-          <Text style={[styles.navLabel, { color: theme.text }]}>
-            Ayraçlar{bookmarkCount > 0 ? ` (${bookmarkCount})` : ''}
-          </Text>
-        </Pressable>
-
-        <View style={[styles.navDivider, { backgroundColor: theme.border }]} />
-
-        <Pressable
-          onPress={onOpenSettings}
-          style={({ pressed }) => [
-            styles.navItem,
-            pressed && { opacity: 0.55 },
-          ]}
-        >
-          <View
-            style={[
-              styles.themeMiniDot,
-              {
-                backgroundColor: theme.swatchColor,
-                borderColor: theme.accent,
-              },
-            ]}
-          />
-          <Text style={[styles.navLabel, { color: theme.text }]}>Görünüm</Text>
-        </Pressable>
-      </Animated.View>
     </View>
   );
 }
@@ -367,29 +265,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 28,
-    justifyContent: 'space-between',
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  topMeta: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.4,
-  },
-  topAaBtn: {
-    height: 32,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    alignItems: 'center',
     justifyContent: 'center',
-  },
-  topAaText: {
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: -0.2,
   },
   centerContent: {
     alignItems: 'center',
@@ -402,7 +278,7 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 30,
+    marginBottom: 32,
   },
   emblemSquare: {
     position: 'absolute',
@@ -421,7 +297,7 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     alignItems: 'center',
-    marginBottom: 38,
+    marginBottom: 42,
   },
   bismillah: {
     fontSize: 22,
@@ -458,7 +334,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     width: '100%',
-    maxWidth: 280,
+    maxWidth: 270,
     minHeight: 54,
     borderRadius: 27,
     paddingHorizontal: 24,
@@ -489,34 +365,5 @@ const styles = StyleSheet.create({
   restartText: {
     fontSize: 13.5,
     fontWeight: '500',
-  },
-  bottomNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingTop: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  navItem: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingVertical: 6,
-  },
-  navLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  navDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 18,
-  },
-  themeMiniDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1.5,
   },
 });

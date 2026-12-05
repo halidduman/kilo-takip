@@ -4,13 +4,15 @@ import React from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { ARABIC_FONT_ORDER, ARABIC_FONTS } from '../constants/fonts';
 import { READER_THEMES, ReaderTheme, THEME_ORDER } from '../constants/themes';
 import {
-  FontStyleId,
+  ArabicFontId,
   LineSpacingId,
   PageTransitionId,
   ReaderSettings,
@@ -43,16 +45,19 @@ export function SettingsModal({
   };
 
   const adjustFontSize = (delta: number) => {
-    const next = Math.max(FONT_MIN, Math.min(FONT_MAX, settings.fontSize + delta));
+    const next = Math.max(
+      FONT_MIN,
+      Math.min(FONT_MAX, settings.fontSize + delta)
+    );
     if (next === settings.fontSize) return;
     Haptics.selectionAsync().catch(() => {});
     onUpdateSettings({ fontSize: next });
   };
 
-  const selectFontStyle = (fontStyle: FontStyleId) => {
-    if (settings.fontStyle === fontStyle) return;
+  const selectArabicFont = (arabicFont: ArabicFontId) => {
+    if (settings.arabicFont === arabicFont) return;
     Haptics.selectionAsync().catch(() => {});
-    onUpdateSettings({ fontStyle });
+    onUpdateSettings({ arabicFont });
   };
 
   const selectLineSpacing = (lineSpacing: LineSpacingId) => {
@@ -84,7 +89,7 @@ export function SettingsModal({
             {
               backgroundColor: theme.surface,
               borderTopColor: theme.border,
-              paddingBottom: Math.max(bottomInset, 16) + 12,
+              paddingBottom: Math.max(bottomInset, 16) + 8,
             },
           ]}
         >
@@ -107,142 +112,213 @@ export function SettingsModal({
             </Pressable>
           </View>
 
-          {/* Tema Rengi */}
-          <View style={styles.section}>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>
-              TEMA RENGİ
-            </Text>
-            <View style={styles.themeRow}>
-              {THEME_ORDER.map((id) => {
-                const item = READER_THEMES[id];
-                const selected = settings.theme === id;
-                return (
-                  <Pressable
-                    key={id}
-                    onPress={() => selectTheme(id)}
-                    style={styles.themeOption}
-                  >
-                    <View
-                      style={[
-                        styles.swatchOuter,
-                        {
-                          borderColor: selected
-                            ? theme.accent
-                            : 'transparent',
-                        },
-                      ]}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            {/* Tema Rengi */}
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                TEMA RENGİ
+              </Text>
+              <View style={styles.themeRow}>
+                {THEME_ORDER.map((id) => {
+                  const item = READER_THEMES[id];
+                  const selected = settings.theme === id;
+                  return (
+                    <Pressable
+                      key={id}
+                      onPress={() => selectTheme(id)}
+                      style={styles.themeOption}
                     >
                       <View
                         style={[
-                          styles.swatchInner,
+                          styles.swatchOuter,
                           {
-                            backgroundColor: item.swatchColor,
-                            borderColor: item.swatchBorder,
+                            borderColor: selected
+                              ? theme.accent
+                              : 'transparent',
                           },
                         ]}
                       >
-                        {selected ? (
-                          <Ionicons
-                            name="checkmark"
-                            size={16}
-                            color={item.accent}
-                          />
-                        ) : null}
+                        <View
+                          style={[
+                            styles.swatchInner,
+                            {
+                              backgroundColor: item.swatchColor,
+                              borderColor: item.swatchBorder,
+                            },
+                          ]}
+                        >
+                          {selected ? (
+                            <Ionicons
+                              name="checkmark"
+                              size={16}
+                              color={item.accent}
+                            />
+                          ) : null}
+                        </View>
                       </View>
-                    </View>
-                    <Text
+                      <Text
+                        style={[
+                          styles.themeName,
+                          {
+                            color: selected ? theme.accent : theme.textSecondary,
+                            fontWeight: selected ? '600' : '400',
+                          },
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Arapça Harekeli Yazı Tipi */}
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                ARAPÇA YAZI TİPİ (HAREKELİ)
+              </Text>
+              <View style={styles.fontGrid}>
+                {ARABIC_FONT_ORDER.map((id) => {
+                  const opt = ARABIC_FONTS[id];
+                  const active = settings.arabicFont === id;
+                  return (
+                    <Pressable
+                      key={id}
+                      onPress={() => selectArabicFont(id)}
                       style={[
-                        styles.themeName,
+                        styles.fontCard,
                         {
-                          color: selected ? theme.accent : theme.textSecondary,
-                          fontWeight: selected ? '600' : '400',
+                          backgroundColor: active
+                            ? theme.accentSoft
+                            : theme.background,
+                          borderColor: active ? theme.accent : theme.border,
                         },
                       ]}
                     >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+                      <Text
+                        style={[
+                          styles.fontSample,
+                          {
+                            color: active ? theme.accent : theme.text,
+                            fontFamily: opt.fontFamily,
+                          },
+                        ]}
+                      >
+                        بِسْمِ اللّٰهِ
+                      </Text>
+                      <Text
+                        style={[
+                          styles.fontLabel,
+                          {
+                            color: active ? theme.accent : theme.text,
+                            fontWeight: active ? '600' : '500',
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.fontSub,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        {opt.subtitle}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
-          </View>
 
-          {/* Yazı Boyutu */}
-          <View style={styles.section}>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>
-              YAZI BOYUTU
-            </Text>
-            <View
-              style={[
-                styles.stepperRow,
-                { backgroundColor: theme.background, borderColor: theme.border },
-              ]}
-            >
-              <Pressable
-                onPress={() => adjustFontSize(-1)}
-                disabled={settings.fontSize <= FONT_MIN}
-                style={({ pressed }) => [
-                  styles.stepperButton,
-                  settings.fontSize <= FONT_MIN && { opacity: 0.3 },
-                  pressed && { opacity: 0.5 },
-                ]}
-              >
-                <Text style={[styles.stepperMinor, { color: theme.text }]}>
-                  A
-                </Text>
-              </Pressable>
-
-              <View
-                style={[styles.dividerV, { backgroundColor: theme.border }]}
-              />
-
-              <Text style={[styles.fontSizeValue, { color: theme.textSecondary }]}>
-                {settings.fontSize} pt
-              </Text>
-
-              <View
-                style={[styles.dividerV, { backgroundColor: theme.border }]}
-              />
-
-              <Pressable
-                onPress={() => adjustFontSize(1)}
-                disabled={settings.fontSize >= FONT_MAX}
-                style={({ pressed }) => [
-                  styles.stepperButton,
-                  settings.fontSize >= FONT_MAX && { opacity: 0.3 },
-                  pressed && { opacity: 0.5 },
-                ]}
-              >
-                <Text style={[styles.stepperMajor, { color: theme.text }]}>
-                  A
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Yazı Tipi & Satır Aralığı */}
-          <View style={styles.twoColRow}>
-            <View style={styles.halfCol}>
+            {/* Yazı Boyutu */}
+            <View style={styles.section}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>
-                YAZI TİPİ
+                YAZI BOYUTU
+              </Text>
+              <View
+                style={[
+                  styles.stepperRow,
+                  {
+                    backgroundColor: theme.background,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Pressable
+                  onPress={() => adjustFontSize(-1)}
+                  disabled={settings.fontSize <= FONT_MIN}
+                  style={({ pressed }) => [
+                    styles.stepperButton,
+                    settings.fontSize <= FONT_MIN && { opacity: 0.3 },
+                    pressed && { opacity: 0.5 },
+                  ]}
+                >
+                  <Text style={[styles.stepperMinor, { color: theme.text }]}>
+                    A
+                  </Text>
+                </Pressable>
+
+                <View
+                  style={[styles.dividerV, { backgroundColor: theme.border }]}
+                />
+
+                <Text
+                  style={[styles.fontSizeValue, { color: theme.textSecondary }]}
+                >
+                  {settings.fontSize} pt
+                </Text>
+
+                <View
+                  style={[styles.dividerV, { backgroundColor: theme.border }]}
+                />
+
+                <Pressable
+                  onPress={() => adjustFontSize(1)}
+                  disabled={settings.fontSize >= FONT_MAX}
+                  style={({ pressed }) => [
+                    styles.stepperButton,
+                    settings.fontSize >= FONT_MAX && { opacity: 0.3 },
+                    pressed && { opacity: 0.5 },
+                  ]}
+                >
+                  <Text style={[styles.stepperMajor, { color: theme.text }]}>
+                    A
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {/* Satır Aralığı & Sayfa Geçişi */}
+            <View style={styles.section}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                SATIR ARALIĞI
               </Text>
               <View
                 style={[
                   styles.segmented,
-                  { backgroundColor: theme.background, borderColor: theme.border },
+                  {
+                    backgroundColor: theme.background,
+                    borderColor: theme.border,
+                  },
                 ]}
               >
                 {(
                   [
-                    { id: 'serif', label: 'Serif' },
-                    { id: 'sans', label: 'Sans' },
+                    { id: 'compact', label: 'Sıkı' },
+                    { id: 'balanced', label: 'Dengeli' },
+                    { id: 'relaxed', label: 'Ferah' },
                   ] as const
                 ).map((opt) => {
-                  const active = settings.fontStyle === opt.id;
+                  const active = settings.lineSpacing === opt.id;
                   return (
                     <Pressable
                       key={opt.id}
-                      onPress={() => selectFontStyle(opt.id)}
+                      onPress={() => selectLineSpacing(opt.id)}
                       style={[
                         styles.segmentBtn,
                         active && { backgroundColor: theme.accentSoft },
@@ -265,14 +341,17 @@ export function SettingsModal({
               </View>
             </View>
 
-            <View style={styles.halfCol}>
+            <View style={styles.sectionLast}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>
-                SAYFA GEÇİŞİ
+                SAYFA GEÇİŞ ANİMASYONU
               </Text>
               <View
                 style={[
                   styles.segmented,
-                  { backgroundColor: theme.background, borderColor: theme.border },
+                  {
+                    backgroundColor: theme.background,
+                    borderColor: theme.border,
+                  },
                 ]}
               >
                 {(
@@ -307,52 +386,7 @@ export function SettingsModal({
                 })}
               </View>
             </View>
-          </View>
-
-          {/* Satır Aralığı */}
-          <View style={styles.sectionLast}>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>
-              SATIR ARALIĞI
-            </Text>
-            <View
-              style={[
-                styles.segmented,
-                { backgroundColor: theme.background, borderColor: theme.border },
-              ]}
-            >
-              {(
-                [
-                  { id: 'compact', label: 'Sıkı' },
-                  { id: 'balanced', label: 'Dengeli' },
-                  { id: 'relaxed', label: 'Ferah' },
-                ] as const
-              ).map((opt) => {
-                const active = settings.lineSpacing === opt.id;
-                return (
-                  <Pressable
-                    key={opt.id}
-                    onPress={() => selectLineSpacing(opt.id)}
-                    style={[
-                      styles.segmentBtn,
-                      active && { backgroundColor: theme.accentSoft },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentText,
-                        {
-                          color: active ? theme.accent : theme.textSecondary,
-                          fontWeight: active ? '600' : '400',
-                        },
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -373,6 +407,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.34)',
   },
   sheet: {
+    maxHeight: '86%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -391,7 +426,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   headerTitle: {
     fontSize: 17,
@@ -409,7 +444,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   sectionLast: {
-    marginBottom: 4,
+    marginBottom: 6,
   },
   label: {
     fontSize: 11,
@@ -447,6 +482,31 @@ const styles = StyleSheet.create({
   themeName: {
     fontSize: 12,
   },
+  fontGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  fontCard: {
+    width: '48.5%',
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    gap: 2,
+  },
+  fontSample: {
+    fontSize: 20,
+    lineHeight: 32,
+    writingDirection: 'rtl',
+  },
+  fontLabel: {
+    fontSize: 13,
+  },
+  fontSub: {
+    fontSize: 11,
+  },
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -478,14 +538,6 @@ const styles = StyleSheet.create({
   dividerV: {
     width: StyleSheet.hairlineWidth,
     height: 22,
-  },
-  twoColRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 18,
-  },
-  halfCol: {
-    flex: 1,
   },
   segmented: {
     flexDirection: 'row',

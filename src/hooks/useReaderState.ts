@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   theme: 'white',
   fontSize: 18,
   fontStyle: 'serif',
+  arabicFont: 'notoNaskh',
   lineSpacing: 'balanced',
   transition: 'curl',
 };

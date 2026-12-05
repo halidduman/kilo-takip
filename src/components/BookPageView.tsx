@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ARABIC_FONTS } from '../constants/fonts';
 import { ReaderTheme } from '../constants/themes';
 import { BookPage, LineSpacingId, ReaderSettings } from '../types/reader';
 
@@ -32,6 +33,10 @@ export const BookPageView = React.memo(function BookPageView({
     settings.fontStyle === 'serif'
       ? Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' })
       : undefined;
+
+  const arabicFontFamily =
+    ARABIC_FONTS[settings.arabicFont]?.fontFamily ??
+    ARABIC_FONTS.notoNaskh.fontFamily;
 
   const arabicFontSize = settings.fontSize + 4;
   const arabicLineHeight = Math.round(
@@ -83,6 +88,7 @@ export const BookPageView = React.memo(function BookPageView({
                 styles.arabicTitle,
                 {
                   color: theme.textSecondary,
+                  fontFamily: arabicFontFamily,
                   fontSize: arabicFontSize - 2,
                   lineHeight: Math.round((arabicFontSize - 2) * 1.65),
                 },
@@ -99,6 +105,7 @@ export const BookPageView = React.memo(function BookPageView({
                   styles.bismillahText,
                   {
                     color: theme.accent,
+                    fontFamily: arabicFontFamily,
                     fontSize: arabicFontSize,
                     lineHeight: Math.round(arabicFontSize * 1.75),
                   },
@@ -125,6 +132,7 @@ export const BookPageView = React.memo(function BookPageView({
                     styles.arabicParagraph,
                     {
                       color: theme.text,
+                      fontFamily: arabicFontFamily,
                       fontSize: arabicFontSize,
                       lineHeight: arabicLineHeight,
                     },

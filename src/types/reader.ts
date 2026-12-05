@@ -2,6 +2,12 @@ export type ThemeId = 'white' | 'sage' | 'emerald' | 'black';
 
 export type FontStyleId = 'serif' | 'sans';
 
+export type ArabicFontId =
+  | 'notoNaskh'
+  | 'scheherazade'
+  | 'amiri'
+  | 'notoSans';
+
 export type LineSpacingId = 'compact' | 'balanced' | 'relaxed';
 
 export type PageTransitionId = 'curl' | 'slide';
@@ -10,6 +16,7 @@ export interface ReaderSettings {
   theme: ThemeId;
   fontSize: number;
   fontStyle: FontStyleId;
+  arabicFont: ArabicFontId;
   lineSpacing: LineSpacingId;
   transition: PageTransitionId;
 }

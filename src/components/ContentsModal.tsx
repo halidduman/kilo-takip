@@ -13,6 +13,7 @@ import { BookPage } from '../types/reader';
 
 interface ContentsModalProps {
   visible: boolean;
+  initialTab?: TabMode;
   pages: BookPage[];
   currentIndex: number;
   bookmarks: number[];
@@ -27,6 +28,7 @@ type TabMode = 'all' | 'bookmarks';
 
 export function ContentsModal({
   visible,
+  initialTab = 'all',
   pages,
   currentIndex,
   bookmarks,
@@ -36,7 +38,15 @@ export function ContentsModal({
   onToggleBookmark,
   onClose,
 }: ContentsModalProps) {
-  const [tab, setTab] = useState<TabMode>('all');
+  const [tab, setTab] = useState<TabMode>(initialTab);
+  const [prevVisible, setPrevVisible] = useState(visible);
+
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) {
+      setTab(initialTab);
+    }
+  }
 
   const bookmarkSet = useMemo(() => new Set(bookmarks), [bookmarks]);
 

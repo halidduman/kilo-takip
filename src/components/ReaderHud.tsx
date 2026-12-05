@@ -37,6 +37,7 @@ interface ReaderHudProps {
   bottomInset: number;
   onSelectPage: (index: number) => void;
   onToggleBookmark: () => void;
+  onBackToMenu: () => void;
   onOpenContents: () => void;
   onOpenSettings: () => void;
 }
@@ -59,6 +60,7 @@ export function ReaderHud({
   bottomInset,
   onSelectPage,
   onToggleBookmark,
+  onBackToMenu,
   onOpenContents,
   onOpenSettings,
 }: ReaderHudProps) {
@@ -157,17 +159,31 @@ export function ReaderHud({
         ]}
       >
         <View style={styles.topBarRow}>
-          <Pressable
-            onPress={onOpenContents}
-            hitSlop={10}
-            style={({ pressed }) => [
-              styles.iconButton,
-              pressed && { opacity: 0.55 },
-            ]}
-            accessibilityLabel="İçindekiler ve Ayraçlar"
-          >
-            <Ionicons name="list-outline" size={22} color={theme.text} />
-          </Pressable>
+          <View style={styles.leftActions}>
+            <Pressable
+              onPress={onBackToMenu}
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && { opacity: 0.55 },
+              ]}
+              accessibilityLabel="Ana menüye dön"
+            >
+              <Ionicons name="chevron-back" size={22} color={theme.text} />
+            </Pressable>
+
+            <Pressable
+              onPress={onOpenContents}
+              hitSlop={10}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && { opacity: 0.55 },
+              ]}
+              accessibilityLabel="İçindekiler ve Ayraçlar"
+            >
+              <Ionicons name="list-outline" size={21} color={theme.text} />
+            </Pressable>
+          </View>
 
           <View style={styles.titleCenter}>
             <Text
@@ -364,6 +380,11 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     marginTop: 1,
     fontVariant: ['tabular-nums'],
+  },
+  leftActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   rightActions: {
     flexDirection: 'row',

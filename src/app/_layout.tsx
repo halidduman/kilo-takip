@@ -1,3 +1,8 @@
+import { Amiri_400Regular } from '@expo-google-fonts/amiri';
+import { NotoNaskhArabic_400Regular } from '@expo-google-fonts/noto-naskh-arabic';
+import { NotoSansArabic_400Regular } from '@expo-google-fonts/noto-sans-arabic';
+import { ScheherazadeNew_400Regular } from '@expo-google-fonts/scheherazade-new';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -8,6 +13,17 @@ import {
 } from 'react-native-safe-area-context';
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Amiri_400Regular,
+    ScheherazadeNew_400Regular,
+    NotoNaskhArabic_400Regular,
+    NotoSansArabic_400Regular,
+  });
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>

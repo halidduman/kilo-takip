@@ -1,8 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useState } from 'react';
+import { ARABIC_FONTS } from '../constants/fonts';
+import { READER_THEMES } from '../constants/themes';
 import { BOOK_PAGES } from '../data/bookPages';
-import { ReaderPersistedState, ReaderSettings } from '../types/reader';
+import {
+  ArabicFontId,
+  FontStyleId,
+  LineSpacingId,
+  PageTransitionId,
+  ReaderPersistedState,
+  ReaderSettings,
+  ThemeId,
+} from '../types/reader';
 
 const STORAGE_KEY = '@hatme_reader_state_v1';
 
@@ -23,6 +33,46 @@ const DEFAULT_STATE: ReaderPersistedState = {
 
 function clampPageIndex(index: number): number {
   return Math.max(0, Math.min(BOOK_PAGES.length - 1, Math.round(index)));
+}
+
+function sanitizeSettings(raw?: Partial<ReaderSettings>): ReaderSettings {
+  const theme: ThemeId =
+    raw?.theme && raw.theme in READER_THEMES
+      ? raw.theme
+      : DEFAULT_SETTINGS.theme;
+  const arabicFont: ArabicFontId =
+    raw?.arabicFont && raw.arabicFont in ARABIC_FONTS
+      ? raw.arabicFont
+      : DEFAULT_SETTINGS.arabicFont;
+  const fontStyle: FontStyleId =
+    raw?.fontStyle === 'serif' || raw?.fontStyle === 'sans'
+      ? raw.fontStyle
+      : DEFAULT_SETTINGS.fontStyle;
+  const lineSpacing: LineSpacingId =
+    raw?.lineSpacing === 'compact' ||
+    raw?.lineSpacing === 'balanced' ||
+    raw?.lineSpacing === 'relaxed'
+      ? raw.lineSpacing
+      : DEFAULT_SETTINGS.lineSpacing;
+  const transition: PageTransitionId =
+    raw?.transition === 'curl' || raw?.transition === 'slide'
+      ? raw.transition
+      : DEFAULT_SETTINGS.transition;
+  const fontSize =
+    typeof raw?.fontSize === 'number' &&
+    raw.fontSize >= 14 &&
+    raw.fontSize <= 26
+      ? Math.round(raw.fontSize)
+      : DEFAULT_SETTINGS.fontSize;
+
+  return {
+    theme,
+    fontSize,
+    fontStyle,
+    arabicFont,
+    lineSpacing,
+    transition,
+  };
 }
 
 export function useReaderState() {
@@ -53,10 +103,7 @@ export function useReaderState() {
                   )
                 ).sort((a, b) => a - b)
               : [],
-            settings: {
-              ...DEFAULT_SETTINGS,
-              ...(parsed.settings ?? {}),
-            },
+            settings: sanitizeSettings(parsed.settings),
           });
         }
       } catch {
@@ -74,64 +121,52 @@ export function useReaderState() {
     };
   }, []);
 
-  const persist = useCallback((next: ReaderPersistedState) => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {
-      // Kalıcı kayıt başarısız olsa bile arayüz kesintisiz çalışmaya devam eder.
+  // Sayfa çevirme animasyonunu kesmemek için kalıcı kayıt işlemini kısa gecikmeyle arka planda yap.
+  useEffect(() => {
+    if (!isLoaded) return;
+    const timer = setTimeout(() => {
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {
+        // Kalıcı kayıt başarısız olsa bile arayüz kesintisiz çalışmaya devam eder.
+      });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [isLoaded, state]);
+
+  const goToPage = useCallback((index: number) => {
+    const clamped = clampPageIndex(index);
+    setState((prev) => {
+      if (prev.currentPageIndex === clamped) return prev;
+      return {
+        ...prev,
+        currentPageIndex: clamped,
+      };
     });
   }, []);
 
-  const goToPage = useCallback(
-    (index: number) => {
-      const clamped = clampPageIndex(index);
-      setState((prev) => {
-        if (prev.currentPageIndex === clamped) return prev;
-        const next: ReaderPersistedState = {
-          ...prev,
-          currentPageIndex: clamped,
-        };
-        persist(next);
-        return next;
-      });
-    },
-    [persist]
-  );
+  const toggleBookmark = useCallback((index: number) => {
+    const clamped = clampPageIndex(index);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setState((prev) => {
+      const exists = prev.bookmarks.includes(clamped);
+      const bookmarks = exists
+        ? prev.bookmarks.filter((item) => item !== clamped)
+        : [...prev.bookmarks, clamped].sort((a, b) => a - b);
+      return {
+        ...prev,
+        bookmarks,
+      };
+    });
+  }, []);
 
-  const toggleBookmark = useCallback(
-    (index: number) => {
-      const clamped = clampPageIndex(index);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      setState((prev) => {
-        const exists = prev.bookmarks.includes(clamped);
-        const bookmarks = exists
-          ? prev.bookmarks.filter((item) => item !== clamped)
-          : [...prev.bookmarks, clamped].sort((a, b) => a - b);
-        const next: ReaderPersistedState = {
-          ...prev,
-          bookmarks,
-        };
-        persist(next);
-        return next;
-      });
-    },
-    [persist]
-  );
-
-  const updateSettings = useCallback(
-    (partial: Partial<ReaderSettings>) => {
-      setState((prev) => {
-        const next: ReaderPersistedState = {
-          ...prev,
-          settings: {
-            ...prev.settings,
-            ...partial,
-          },
-        };
-        persist(next);
-        return next;
-      });
-    },
-    [persist]
-  );
+  const updateSettings = useCallback((partial: Partial<ReaderSettings>) => {
+    setState((prev) => ({
+      ...prev,
+      settings: sanitizeSettings({
+        ...prev.settings,
+        ...partial,
+      }),
+    }));
+  }, []);
 
   return {
     isLoaded,

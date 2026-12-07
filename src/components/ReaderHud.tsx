@@ -143,7 +143,7 @@ export function ReaderHud({
   return (
     <View
       pointerEvents={visible ? 'box-none' : 'none'}
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, styles.hudLayer]}
     >
       {/* Üst HUD Çubuğu */}
       <Animated.View
@@ -164,12 +164,16 @@ export function ReaderHud({
               onPress={onBackToMenu}
               hitSlop={10}
               style={({ pressed }) => [
-                styles.iconButton,
+                styles.menuButton,
+                { backgroundColor: theme.accentSoft },
                 pressed && { opacity: 0.55 },
               ]}
               accessibilityLabel="Ana menüye dön"
             >
-              <Ionicons name="chevron-back" size={22} color={theme.text} />
+              <Ionicons name="chevron-back" size={16} color={theme.accent} />
+              <Text style={[styles.menuButtonText, { color: theme.accent }]}>
+                Menü
+              </Text>
             </Pressable>
 
             <Pressable
@@ -264,8 +268,9 @@ export function ReaderHud({
             Sayfa{' '}
             <Text style={{ color: theme.text, fontWeight: '600' }}>
               {currentPage.pageNumber}
-            </Text>{' '}
-            / {totalPages}
+            </Text>
+            {'  ·  '}
+            {currentIndex + 1} / {totalPages}
           </Text>
 
           <Pressable
@@ -344,6 +349,10 @@ export function ReaderHud({
 }
 
 const styles = StyleSheet.create({
+  hudLayer: {
+    zIndex: 50,
+    elevation: 16,
+  },
   topBar: {
     position: 'absolute',
     top: 0,
@@ -352,6 +361,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    elevation: 16,
   },
   topBarRow: {
     flexDirection: 'row',
@@ -384,7 +394,21 @@ const styles = StyleSheet.create({
   leftActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+  },
+  menuButton: {
+    height: 32,
+    paddingLeft: 8,
+    paddingRight: 11,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 2,
+  },
+  menuButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
   rightActions: {
     flexDirection: 'row',
@@ -411,6 +435,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
+    elevation: 16,
   },
   scrubberHeader: {
     flexDirection: 'row',

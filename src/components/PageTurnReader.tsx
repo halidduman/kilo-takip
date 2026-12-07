@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useLayoutEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   GestureDetector,
@@ -12,6 +12,7 @@ import Animated, {
   Easing,
   Extrapolation,
   interpolate,
+  SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -38,13 +39,214 @@ interface PageTurnReaderProps {
 
 const SNAP_SPRING = {
   damping: 26,
-  stiffness: 260,
-  mass: 0.85,
+  stiffness: 280,
+  mass: 0.8,
   overshootClamping: true,
 };
 
-const TURN_DURATION = 310;
+const TURN_DURATION = 260;
 const TURN_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+
+interface PageSlotProps {
+  page: BookPage;
+  index: number;
+  totalPages: number;
+  isCurrent: boolean;
+  isBookmarked: boolean;
+  theme: ReaderTheme;
+  settings: ReaderSettings;
+  topInset: number;
+  bottomInset: number;
+  position: SharedValue<number>;
+  widthSV: SharedValue<number>;
+  totalPagesSV: SharedValue<number>;
+  isCurlSV: SharedValue<boolean>;
+}
+
+const PageSlot = React.memo(function PageSlot({
+  page,
+  index,
+  totalPages,
+  isCurrent,
+  isBookmarked,
+  theme,
+  settings,
+  topInset,
+  bottomInset,
+  position,
+  widthSV,
+  totalPagesSV,
+  isCurlSV,
+}: PageSlotProps) {
+  const layerStyle = useAnimatedStyle(() => {
+    const pos = position.get();
+    const w = widthSV.get();
+    const maxIdx = Math.max(0, totalPagesSV.get() - 1);
+    const curl = isCurlSV.get();
+    const rel = index - pos;
+
+    // İlk sayfa sağa çekilirken sınır esnemesi
+    if (pos < 0) {
+      if (index === 0) {
+        return {
+          opacity: 1,
+          zIndex: 2,
+          transform: [{ translateX: -pos * w }],
+        };
+      }
+      return {
+        opacity: 0,
+        zIndex: 0,
+        transform: [{ translateX: w * 2 }],
+      };
+    }
+
+    // Son sayfa sola çekilirken sınır esnemesi
+    if (pos > maxIdx) {
+      if (index === maxIdx) {
+        return {
+          opacity: 1,
+          zIndex: 2,
+          transform: [{ translateX: (maxIdx - pos) * w }],
+        };
+      }
+      return {
+        opacity: 0,
+        zIndex: 0,
+        transform: [{ translateX: w * 2 }],
+      };
+    }
+
+    // Görünüm penceresi dışındaki sayfalar gizlenir
+    if (rel <= -1 || rel >= 1) {
+      return {
+        opacity: 0,
+        zIndex: 0,
+        transform: [{ translateX: w * 2 }],
+      };
+    }
+
+    // Üst katman: aktif veya çevrilmekte olan sayfa (rel ∈ (-1, 0])
+    if (rel <= 0) {
+      if (!curl) {
+        return {
+          opacity: 1,
+          zIndex: 2,
+          transform: [{ translateX: rel * w }],
+        };
+      }
+
+      const progress = -rel; // 0 -> 1
+      const rotateY = interpolate(
+        progress,
+        [0, 1],
+        [0, -9],
+        Extrapolation.CLAMP
+      );
+      const scale = interpolate(
+        progress,
+        [0, 0.6, 1],
+        [1, 0.992, 0.985],
+        Extrapolation.CLAMP
+      );
+
+      return {
+        opacity: 1,
+        zIndex: 2,
+        transform: [
+          { perspective: 1400 },
+          { translateX: rel * w },
+          { rotateY: `${rotateY}deg` },
+          { scale },
+        ],
+      };
+    }
+
+    // Alt katman: alttan açılan veya altta gerileyen sayfa (rel ∈ (0, 1))
+    if (!curl) {
+      return {
+        opacity: 1,
+        zIndex: 1,
+        transform: [{ translateX: rel * w }],
+      };
+    }
+
+    const parallaxX = rel * w * 0.12;
+    const scale = interpolate(rel, [0, 1], [1, 0.972], Extrapolation.CLAMP);
+
+    return {
+      opacity: 1,
+      zIndex: 1,
+      transform: [{ translateX: parallaxX }, { scale }],
+    };
+  });
+
+  const castShadowStyle = useAnimatedStyle(() => {
+    const pos = position.get();
+    const maxIdx = Math.max(0, totalPagesSV.get() - 1);
+    if (!isCurlSV.get() || pos < 0 || pos > maxIdx) {
+      return { opacity: 0 };
+    }
+    const rel = index - pos;
+    if (rel >= 0 || rel <= -1) {
+      return { opacity: 0 };
+    }
+    const progress = -rel;
+    return {
+      opacity: interpolate(
+        progress,
+        [0, 0.08, 0.85, 1],
+        [0, 1, 0.75, 0],
+        Extrapolation.CLAMP
+      ),
+    };
+  });
+
+  const scrimStyle = useAnimatedStyle(() => {
+    const pos = position.get();
+    const maxIdx = Math.max(0, totalPagesSV.get() - 1);
+    if (!isCurlSV.get() || pos < 0 || pos > maxIdx) {
+      return { opacity: 0 };
+    }
+    const rel = index - pos;
+    if (rel <= 0 || rel >= 1) {
+      return { opacity: 0 };
+    }
+    return {
+      opacity: interpolate(rel, [0, 1], [0, 0.16], Extrapolation.CLAMP),
+    };
+  });
+
+  return (
+    <Animated.View
+      pointerEvents={isCurrent ? 'auto' : 'none'}
+      style={[styles.pageLayer, layerStyle]}
+    >
+      <BookPageView
+        page={page}
+        pageIndex={index}
+        totalPages={totalPages}
+        theme={theme}
+        settings={settings}
+        isBookmarked={isBookmarked}
+        topInset={topInset}
+        bottomInset={bottomInset}
+      />
+      <Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.trailingShadowWrap, castShadowStyle]}
+      >
+        <LinearGradient
+          colors={['rgba(0,0,0,0.22)', 'rgba(0,0,0,0.06)', 'transparent']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+});
 
 export function PageTurnReader({
   pages,
@@ -60,20 +262,44 @@ export function PageTurnReader({
   onHideHud,
 }: PageTurnReaderProps) {
   const { width } = useWindowDimensions();
-  const dragX = useSharedValue(0);
-  const isAnimating = useSharedValue(false);
 
-  const isCurl = settings.transition === 'curl';
-  const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex < pages.length - 1;
+  const position = useSharedValue(currentIndex);
+  const currentIdxSV = useSharedValue(currentIndex);
+  const lastUiCommittedIndex = useSharedValue(currentIndex);
+  const isAnimating = useSharedValue(false);
+  const hudVisibleSV = useSharedValue(hudVisible);
+  const widthSV = useSharedValue(width);
+  const totalPagesSV = useSharedValue(pages.length);
+  const isCurlSV = useSharedValue(settings.transition === 'curl');
+
+  useEffect(() => {
+    widthSV.set(width);
+  }, [width, widthSV]);
+
+  useEffect(() => {
+    totalPagesSV.set(pages.length);
+  }, [pages.length, totalPagesSV]);
+
+  useEffect(() => {
+    hudVisibleSV.set(hudVisible);
+  }, [hudVisible, hudVisibleSV]);
+
+  useEffect(() => {
+    isCurlSV.set(settings.transition === 'curl');
+  }, [isCurlSV, settings.transition]);
+
+  // Harici sayfa atlamalarında (İçindekiler veya alt gezgin) konumu doğrudan eşitle.
+  // Normal kaydırma/dokunma geçişlerinde UI thread konumu zaten hedefe vardığı için sıfırlama yapılmaz.
+  useEffect(() => {
+    if (currentIndex !== lastUiCommittedIndex.get()) {
+      isAnimating.set(false);
+      lastUiCommittedIndex.set(currentIndex);
+      currentIdxSV.set(currentIndex);
+      position.set(currentIndex);
+    }
+  }, [currentIndex, currentIdxSV, isAnimating, lastUiCommittedIndex, position]);
 
   const bookmarkSet = useMemo(() => new Set(bookmarks), [bookmarks]);
-
-  // Yeni sayfa commit edildiğinde dragX'i tek karede sıfırla (titreme önlenir).
-  useLayoutEffect(() => {
-    dragX.set(0);
-    isAnimating.set(false);
-  }, [currentIndex, dragX, isAnimating]);
 
   const triggerTurnHaptic = useCallback(() => {
     Haptics.selectionAsync().catch(() => {});
@@ -86,50 +312,6 @@ export function PageTurnReader({
     [onChangePage]
   );
 
-  const animateToPage = useCallback(
-    (direction: -1 | 1) => {
-      'worklet';
-      if (isAnimating.get()) return;
-      if (direction === 1 && !hasNext) return;
-      if (direction === -1 && !hasPrev) return;
-
-      isAnimating.set(true);
-      const targetX = direction === 1 ? -width : width;
-      const targetIndex = currentIndex + direction;
-
-      scheduleOnRN(triggerTurnHaptic);
-      if (hudVisible) {
-        scheduleOnRN(onHideHud);
-      }
-
-      dragX.set(
-        withTiming(
-          targetX,
-          { duration: TURN_DURATION, easing: TURN_EASING },
-          (finished) => {
-            if (finished) {
-              scheduleOnRN(commitPageChange, targetIndex);
-            } else {
-              isAnimating.set(false);
-            }
-          }
-        )
-      );
-    },
-    [
-      commitPageChange,
-      currentIndex,
-      dragX,
-      hasNext,
-      hasPrev,
-      hudVisible,
-      isAnimating,
-      onHideHud,
-      triggerTurnHaptic,
-      width,
-    ]
-  );
-
   const panGesture = usePanGesture({
     activeOffsetX: [-12, 12],
     failOffsetY: [-16, 16],
@@ -137,74 +319,66 @@ export function PageTurnReader({
       'worklet';
       if (isAnimating.get()) return;
 
-      let tx = event.translationX;
-      if (tx > 0 && !hasPrev) {
-        tx = tx * 0.22;
-      } else if (tx < 0 && !hasNext) {
-        tx = tx * 0.22;
+      const w = Math.max(1, widthSV.get());
+      const base = currentIdxSV.get();
+      const maxIdx = Math.max(0, totalPagesSV.get() - 1);
+      const rawPos = base - event.translationX / w;
+
+      if (rawPos < 0) {
+        position.set(rawPos * 0.22);
+      } else if (rawPos > maxIdx) {
+        position.set(maxIdx + (rawPos - maxIdx) * 0.22);
       } else {
-        tx = Math.max(-width, Math.min(width, tx));
+        position.set(Math.max(base - 1, Math.min(base + 1, rawPos)));
       }
-      dragX.set(tx);
     },
     onDeactivate: (event) => {
       'worklet';
       if (isAnimating.get()) return;
 
-      const tx = dragX.get();
+      const base = currentIdxSV.get();
+      const maxIdx = Math.max(0, totalPagesSV.get() - 1);
+      const delta = position.get() - base;
       const vx = event.velocityX;
 
       const shouldAdvance =
-        hasNext && (tx < -width * 0.23 || (vx < -460 && tx < -16));
+        base < maxIdx && (delta > 0.22 || (vx < -420 && delta > 0.04));
       const shouldRetreat =
-        hasPrev && (tx > width * 0.23 || (vx > 460 && tx > 16));
+        base > 0 && (delta < -0.22 || (vx > 420 && delta < -0.04));
 
-      if (shouldAdvance) {
+      if (shouldAdvance || shouldRetreat) {
+        const target = shouldAdvance ? base + 1 : base - 1;
         isAnimating.set(true);
+        currentIdxSV.set(target);
+        lastUiCommittedIndex.set(target);
+
         scheduleOnRN(triggerTurnHaptic);
-        if (hudVisible) {
+        if (hudVisibleSV.get()) {
           scheduleOnRN(onHideHud);
         }
-        dragX.set(
+
+        position.set(
           withTiming(
-            -width,
+            target,
             { duration: TURN_DURATION, easing: TURN_EASING },
             (finished) => {
+              isAnimating.set(false);
               if (finished) {
-                scheduleOnRN(commitPageChange, currentIndex + 1);
-              } else {
-                isAnimating.set(false);
+                scheduleOnRN(commitPageChange, target);
               }
             }
           )
         );
-      } else if (shouldRetreat) {
-        isAnimating.set(true);
-        scheduleOnRN(triggerTurnHaptic);
-        if (hudVisible) {
-          scheduleOnRN(onHideHud);
-        }
-        dragX.set(
-          withTiming(
-            width,
-            { duration: TURN_DURATION, easing: TURN_EASING },
-            (finished) => {
-              if (finished) {
-                scheduleOnRN(commitPageChange, currentIndex - 1);
-              } else {
-                isAnimating.set(false);
-              }
-            }
-          )
-        );
-      } else if (tx !== 0) {
-        dragX.set(withSpring(0, SNAP_SPRING));
+      } else if (position.get() !== base) {
+        position.set(withSpring(base, SNAP_SPRING));
       }
     },
     onFinalize: () => {
       'worklet';
-      if (!isAnimating.get() && dragX.get() !== 0) {
-        dragX.set(withSpring(0, SNAP_SPRING));
+      if (isAnimating.get()) return;
+      const base = currentIdxSV.get();
+      if (position.get() !== base) {
+        position.set(withSpring(base, SNAP_SPRING));
       }
     },
   });
@@ -216,14 +390,53 @@ export function PageTurnReader({
       'worklet';
       if (event.canceled || isAnimating.get()) return;
 
+      const w = Math.max(1, widthSV.get());
+      const base = currentIdxSV.get();
+      const maxIdx = Math.max(0, totalPagesSV.get() - 1);
       const tapX = event.x;
-      const leftZone = width * 0.2;
-      const rightZone = width * 0.8;
 
-      if (tapX <= leftZone && hasPrev) {
-        animateToPage(-1);
-      } else if (tapX >= rightZone && hasNext) {
-        animateToPage(1);
+      if (tapX <= w * 0.2 && base > 0) {
+        const target = base - 1;
+        isAnimating.set(true);
+        currentIdxSV.set(target);
+        lastUiCommittedIndex.set(target);
+        scheduleOnRN(triggerTurnHaptic);
+        if (hudVisibleSV.get()) {
+          scheduleOnRN(onHideHud);
+        }
+        position.set(
+          withTiming(
+            target,
+            { duration: TURN_DURATION, easing: TURN_EASING },
+            (finished) => {
+              isAnimating.set(false);
+              if (finished) {
+                scheduleOnRN(commitPageChange, target);
+              }
+            }
+          )
+        );
+      } else if (tapX >= w * 0.8 && base < maxIdx) {
+        const target = base + 1;
+        isAnimating.set(true);
+        currentIdxSV.set(target);
+        lastUiCommittedIndex.set(target);
+        scheduleOnRN(triggerTurnHaptic);
+        if (hudVisibleSV.get()) {
+          scheduleOnRN(onHideHud);
+        }
+        position.set(
+          withTiming(
+            target,
+            { duration: TURN_DURATION, easing: TURN_EASING },
+            (finished) => {
+              isAnimating.set(false);
+              if (finished) {
+                scheduleOnRN(commitPageChange, target);
+              }
+            }
+          )
+        );
       } else {
         scheduleOnRN(onToggleHud);
       }
@@ -232,317 +445,39 @@ export function PageTurnReader({
 
   const composedGesture = useExclusiveGestures(panGesture, tapGesture);
 
-  // Önceki sayfa (sağa kaydırırken soldan üst katman olarak gelir)
-  const prevPageStyle = useAnimatedStyle(() => {
-    if (!hasPrev || dragX.value <= 0) {
-      return {
-        opacity: 0,
-        transform: [{ translateX: -width }],
-      };
-    }
-
-    const progress = interpolate(
-      dragX.value,
-      [0, width],
-      [0, 1],
-      Extrapolation.CLAMP
-    );
-
-    if (!isCurl) {
-      return {
-        opacity: 1,
-        transform: [{ translateX: dragX.value - width }],
-      };
-    }
-
-    const rotateY = interpolate(progress, [0, 1], [-7, 0], Extrapolation.CLAMP);
-    return {
-      opacity: 1,
-      transform: [
-        { perspective: 1400 },
-        { translateX: dragX.value - width },
-        { rotateY: `${rotateY}deg` },
-      ],
-    };
-  });
-
-  // Mevcut sayfa (ileri giderken üstte kayar; geri giderken altta hafifçe geriler)
-  const currentPageStyle = useAnimatedStyle(() => {
-    const x = dragX.value;
-
-    if (!isCurl) {
-      return {
-        transform: [{ translateX: x }],
-      };
-    }
-
-    if (x < 0) {
-      const progress = interpolate(
-        -x,
-        [0, width],
-        [0, 1],
-        Extrapolation.CLAMP
-      );
-      const rotateY = interpolate(
-        progress,
-        [0, 1],
-        [0, -9],
-        Extrapolation.CLAMP
-      );
-      const scale = interpolate(
-        progress,
-        [0, 0.6, 1],
-        [1, 0.992, 0.985],
-        Extrapolation.CLAMP
-      );
-
-      return {
-        transform: [
-          { perspective: 1400 },
-          { translateX: x },
-          { rotateY: `${rotateY}deg` },
-          { scale },
-        ],
-      };
-    }
-
-    if (x > 0 && hasPrev) {
-      const progress = interpolate(
-        x,
-        [0, width],
-        [0, 1],
-        Extrapolation.CLAMP
-      );
-      const parallaxX = interpolate(
-        progress,
-        [0, 1],
-        [0, width * 0.12],
-        Extrapolation.CLAMP
-      );
-      const scale = interpolate(
-        progress,
-        [0, 1],
-        [1, 0.972],
-        Extrapolation.CLAMP
-      );
-
-      return {
-        transform: [{ translateX: parallaxX }, { scale }],
-      };
-    }
-
-    return {
-      transform: [{ translateX: x }],
-    };
-  });
-
-  // Sonraki sayfa (sola kaydırırken alttan derinlikle açılır)
-  const nextPageStyle = useAnimatedStyle(() => {
-    if (!hasNext || dragX.value >= 0) {
-      return {
-        opacity: 0,
-        transform: [{ translateX: width }],
-      };
-    }
-
-    if (!isCurl) {
-      return {
-        opacity: 1,
-        transform: [{ translateX: dragX.value + width }],
-      };
-    }
-
-    const progress = interpolate(
-      -dragX.value,
-      [0, width],
-      [0, 1],
-      Extrapolation.CLAMP
-    );
-    const parallaxX = interpolate(
-      progress,
-      [0, 1],
-      [width * 0.12, 0],
-      Extrapolation.CLAMP
-    );
-    const scale = interpolate(
-      progress,
-      [0, 1],
-      [0.972, 1],
-      Extrapolation.CLAMP
-    );
-
-    return {
-      opacity: 1,
-      transform: [{ translateX: parallaxX }, { scale }],
-    };
-  });
-
-  // Üst sayfanın sağ kenarından alttaki sayfaya düşen yumuşak yaprak gölgesi
-  const currentCastShadowStyle = useAnimatedStyle(() => {
-    if (!isCurl || dragX.value >= 0 || !hasNext) {
-      return { opacity: 0 };
-    }
-    const progress = interpolate(
-      -dragX.value,
-      [0, width],
-      [0, 1],
-      Extrapolation.CLAMP
-    );
-    const opacity = interpolate(
-      progress,
-      [0, 0.08, 0.85, 1],
-      [0, 1, 0.75, 0],
-      Extrapolation.CLAMP
-    );
-    return { opacity };
-  });
-
-  const prevCastShadowStyle = useAnimatedStyle(() => {
-    if (!isCurl || dragX.value <= 0 || !hasPrev) {
-      return { opacity: 0 };
-    }
-    const progress = interpolate(
-      dragX.value,
-      [0, width],
-      [0, 1],
-      Extrapolation.CLAMP
-    );
-    const opacity = interpolate(
-      progress,
-      [0, 0.08, 0.85, 1],
-      [0, 1, 0.75, 0],
-      Extrapolation.CLAMP
-    );
-    return { opacity };
-  });
-
-  // Alttaki sayfayı kaplayan hafif derinlik perdesi
-  const nextScrimStyle = useAnimatedStyle(() => {
-    if (!isCurl || dragX.value >= 0 || !hasNext) {
-      return { opacity: 0 };
-    }
-    const progress = interpolate(
-      -dragX.value,
-      [0, width],
-      [0, 1],
-      Extrapolation.CLAMP
-    );
-    return {
-      opacity: interpolate(progress, [0, 1], [0.16, 0], Extrapolation.CLAMP),
-    };
-  });
-
-  const currentScrimStyle = useAnimatedStyle(() => {
-    if (!isCurl || dragX.value <= 0 || !hasPrev) {
-      return { opacity: 0 };
-    }
-    const progress = interpolate(
-      dragX.value,
-      [0, width],
-      [0, 1],
-      Extrapolation.CLAMP
-    );
-    return {
-      opacity: interpolate(progress, [0, 1], [0, 0.16], Extrapolation.CLAMP),
-    };
-  });
-
-  const prevPage = hasPrev ? pages[currentIndex - 1] : null;
-  const currentPage = pages[currentIndex];
-  const nextPage = hasNext ? pages[currentIndex + 1] : null;
+  const visibleIndices = useMemo(() => {
+    const list: number[] = [];
+    if (currentIndex > 0) list.push(currentIndex - 1);
+    list.push(currentIndex);
+    if (currentIndex < pages.length - 1) list.push(currentIndex + 1);
+    return list;
+  }, [currentIndex, pages.length]);
 
   return (
     <GestureDetector gesture={composedGesture}>
-      <View
-        style={[
-          styles.stage,
-          { backgroundColor: theme.pageUnderlay },
-        ]}
-      >
-        {/* Katman 1: Sonraki sayfa (altta) */}
-        {nextPage ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.pageLayer, styles.nextLayer, nextPageStyle]}
-          >
-            <BookPageView
-              page={nextPage}
+      <View style={[styles.stage, { backgroundColor: theme.pageUnderlay }]}>
+        {visibleIndices.map((idx) => {
+          const page = pages[idx];
+          if (!page) return null;
+          return (
+            <PageSlot
+              key={page.id}
+              page={page}
+              index={idx}
               totalPages={pages.length}
+              isCurrent={idx === currentIndex}
+              isBookmarked={bookmarkSet.has(idx)}
               theme={theme}
               settings={settings}
-              isBookmarked={bookmarkSet.has(currentIndex + 1)}
               topInset={topInset}
               bottomInset={bottomInset}
+              position={position}
+              widthSV={widthSV}
+              totalPagesSV={totalPagesSV}
+              isCurlSV={isCurlSV}
             />
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.scrim, nextScrimStyle]}
-            />
-          </Animated.View>
-        ) : null}
-
-        {/* Katman 2: Mevcut aktif sayfa */}
-        <Animated.View
-          style={[styles.pageLayer, styles.currentLayer, currentPageStyle]}
-        >
-          <BookPageView
-            page={currentPage}
-            totalPages={pages.length}
-            theme={theme}
-            settings={settings}
-            isBookmarked={bookmarkSet.has(currentIndex)}
-            topInset={topInset}
-            bottomInset={bottomInset}
-          />
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.scrim, currentScrimStyle]}
-          />
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.trailingShadowWrap, currentCastShadowStyle]}
-          >
-            <LinearGradient
-              colors={['rgba(0,0,0,0.22)', 'rgba(0,0,0,0.06)', 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={StyleSheet.absoluteFill}
-            />
-          </Animated.View>
-        </Animated.View>
-
-        {/* Katman 3: Önceki sayfa (geri dönerken üstten gelir) */}
-        {prevPage ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.pageLayer, styles.prevLayer, prevPageStyle]}
-          >
-            <BookPageView
-              page={prevPage}
-              totalPages={pages.length}
-              theme={theme}
-              settings={settings}
-              isBookmarked={bookmarkSet.has(currentIndex - 1)}
-              topInset={topInset}
-              bottomInset={bottomInset}
-            />
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.trailingShadowWrap, prevCastShadowStyle]}
-            >
-              <LinearGradient
-                colors={[
-                  'rgba(0,0,0,0.22)',
-                  'rgba(0,0,0,0.06)',
-                  'transparent',
-                ]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          </Animated.View>
-        ) : null}
+          );
+        })}
       </View>
     </GestureDetector>
   );
@@ -559,15 +494,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-  },
-  nextLayer: {
-    zIndex: 1,
-  },
-  currentLayer: {
-    zIndex: 2,
-  },
-  prevLayer: {
-    zIndex: 3,
   },
   scrim: {
     position: 'absolute',

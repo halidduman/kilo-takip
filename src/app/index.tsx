@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -92,6 +92,33 @@ export default function ReaderScreen() {
     setHudVisible(false);
     setInReader(false);
   }, []);
+
+  // Android geri tuşu: açık pencereleri kapatır veya okuyucudan ana menüye döner.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (settingsOpen) {
+          setSettingsOpen(false);
+          return true;
+        }
+        if (contentsOpen) {
+          setContentsOpen(false);
+          return true;
+        }
+        if (inReader && hudVisible) {
+          setHudVisible(false);
+          return true;
+        }
+        if (inReader) {
+          setInReader(false);
+          return true;
+        }
+        return false;
+      }
+    );
+    return () => subscription.remove();
+  }, [contentsOpen, hudVisible, inReader, settingsOpen]);
 
   const handleOpenContents = useCallback((tab: 'all' | 'bookmarks') => {
     setContentsTab(tab);

@@ -6,6 +6,7 @@ import { BookPage, LineSpacingId, ReaderSettings } from '../types/reader';
 
 interface BookPageViewProps {
   page: BookPage;
+  pageIndex: number;
   totalPages: number;
   theme: ReaderTheme;
   settings: ReaderSettings;
@@ -22,6 +23,7 @@ const LINE_HEIGHT_MULTIPLIER: Record<LineSpacingId, number> = {
 
 export const BookPageView = React.memo(function BookPageView({
   page,
+  pageIndex,
   totalPages,
   theme,
   settings,
@@ -45,7 +47,7 @@ export const BookPageView = React.memo(function BookPageView({
 
   const safeTop = Math.max(topInset, 20);
   const safeBottom = Math.max(bottomInset, 16);
-  const progressRatio = totalPages > 0 ? page.pageNumber / Math.max(totalPages, page.pageNumber) : 0;
+  const progressRatio = totalPages > 0 ? (pageIndex + 1) / totalPages : 0;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

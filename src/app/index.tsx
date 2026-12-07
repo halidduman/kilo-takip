@@ -162,6 +162,7 @@ export default function ReaderScreen() {
           bottomInset={bottomInset}
           onStartReading={handleStartReading}
           onRestartReading={handleRestartReading}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
       ) : (
         <Animated.View style={[styles.root, readerAnimStyle]}>

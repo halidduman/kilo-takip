@@ -26,6 +26,7 @@ interface MainMenuProps {
   bottomInset: number;
   onStartReading: () => void;
   onRestartReading: () => void;
+  onOpenSettings: () => void;
 }
 
 const ENTRANCE_EASING = Easing.bezier(0.22, 1, 0.36, 1);
@@ -41,6 +42,7 @@ export function MainMenu({
   bottomInset,
   onStartReading,
   onRestartReading,
+  onOpenSettings,
 }: MainMenuProps) {
   const emblemOpacity = useSharedValue(0);
   const emblemScale = useSharedValue(0.88);
@@ -236,6 +238,30 @@ export function MainMenu({
             />
           </Pressable>
 
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              onOpenSettings();
+            }}
+            style={({ pressed }) => [
+              styles.settingsButton,
+              {
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+              },
+              pressed && { opacity: 0.65 },
+            ]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={17}
+              color={theme.textSecondary}
+            />
+            <Text style={[styles.settingsButtonText, { color: theme.text }]}>
+              Ayarlar
+            </Text>
+          </Pressable>
+
           {hasProgress ? (
             <Pressable
               onPress={() => {
@@ -357,6 +383,23 @@ const styles = StyleSheet.create({
     opacity: 0.85,
     marginTop: 1,
     fontVariant: ['tabular-nums'],
+  },
+  settingsButton: {
+    width: '100%',
+    maxWidth: 270,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  settingsButtonText: {
+    fontSize: 15,
+    fontWeight: '500',
+    letterSpacing: -0.2,
   },
   restartBtn: {
     paddingVertical: 6,
